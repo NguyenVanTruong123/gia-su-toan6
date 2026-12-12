@@ -44,6 +44,10 @@
   body.readonly [data-act="edit-session"] { display: none !important; }
   body.readonly select, body.readonly textarea, body.readonly input[type=checkbox] { pointer-events: none; }
   body:not(.readonly) #login-form, body.readonly #logout-area { display: none; }
+  /* Chỉ chủ (admin) mới thấy tab Học sinh và nút liên quan */
+  body.readonly #tab-btn-student, body.readonly #tab-student, body.readonly [data-act="goto-student"] { display: none !important; }
+  /* Form đăng nhập chỉ hiện khi mở trang với ?admin */
+  body.readonly:not(.admin-mode) #login-box { display: none !important; }
 
   /* Nhật ký buổi học */
   .session { border: 1px solid #e0e4ea; border-left: 4px solid #2b5797; border-radius: 6px; padding: 10px 12px; margin-bottom: 10px; }
@@ -94,7 +98,7 @@
 <header>Gia sư Toán lớp 6 – em Nhím</header>
 <nav>
   <button data-tab="sessions" class="active">Nhật ký</button>
-  <button data-tab="student">Học sinh: Nhím</button>
+  <button data-tab="student" id="tab-btn-student">Học sinh: Nhím</button>
 </nav>
 <main>
 
@@ -480,6 +484,7 @@ async function applyMode() {
   const { data } = await sb.auth.getSession();
   ui.isOwner = !!(data && data.session);
   document.body.classList.toggle("readonly", !ui.isOwner);
+  document.body.classList.toggle("admin-mode", new URLSearchParams(location.search).has("admin"));
 }
 async function pullRemote() {
   try {
