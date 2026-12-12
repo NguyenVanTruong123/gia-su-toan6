@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gia sư Toán 6 – em Nhím</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.50.0/dist/umd/supabase.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Arial, sans-serif; background: #f4f6f9; color: #222; font-size: 14px; }
+  header { background: #2b5797; color: #fff; padding: 12px 20px; font-size: 18px; font-weight: bold; }
+  nav { background: #fff; border-bottom: 1px solid #ddd; padding: 0 12px; display: flex; flex-wrap: wrap; position: sticky; top: 0; z-index: 5; }
+  nav button { border: none; background: none; padding: 12px 16px; cursor: pointer; font-size: 14px; border-bottom: 3px solid transparent; font-family: inherit; }
+  nav button.active { border-bottom-color: #2b5797; color: #2b5797; font-weight: bold; }
+  main { padding: 16px 20px; max-width: 1000px; margin: 0 auto; }
+  section.card { background: #fff; border-radius: 8px; padding: 16px 18px; margin-bottom: 16px; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  h2 { margin: 0 0 12px; font-size: 16px; color: #2b5797; }
+  h3 { margin: 14px 0 6px; font-size: 14px; }
+  form.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; align-items: end; }
+  .full { grid-column: 1 / -1; }
+  label { display: flex; flex-direction: column; font-size: 12px; color: #555; gap: 4px; }
+  label.inline { flex-direction: row; align-items: center; gap: 6px; font-size: 14px; color: #222; }
+  input, select, textarea { padding: 7px 8px; border: 1px solid #bbb; border-radius: 5px; font-size: 14px; font-family: inherit; }
+  input[type=checkbox] { padding: 0; }
+  textarea { resize: vertical; width: 100%; }
+  fieldset { border: 1px solid #ddd; border-radius: 6px; padding: 8px 10px; margin: 0; }
+  legend { font-size: 12px; color: #555; padding: 0 4px; }
+  .chk-group { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+  .chk-group label { flex-direction: row; align-items: center; gap: 5px; font-size: 13px; color: #222; }
+  .lesson-chapter { margin-bottom: 6px; }
+  .lesson-chapter > div:first-child { font-size: 12px; color: #2b5797; font-weight: bold; margin-bottom: 2px; }
+  button { font-family: inherit; }
+  button.primary { background: #2b5797; color: #fff; border: none; padding: 8px 14px; border-radius: 5px; cursor: pointer; font-size: 14px; }
+  button.danger { background: #c0392b; color: #fff; border: none; padding: 4px 9px; border-radius: 4px; cursor: pointer; font-size: 12px; }
+  button.light { background: #e8edf5; border: 1px solid #bbb; padding: 5px 11px; border-radius: 5px; cursor: pointer; font-size: 13px; }
+  button.link { background: none; border: none; color: #2b5797; cursor: pointer; padding: 0; font-size: 13px; text-decoration: underline; }
+  .muted { color: #888; font-size: 12px; }
+  .hidden { display: none !important; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .pre { white-space: pre-wrap; }
+  .diary-date { font-size: 16px; font-weight: bold; color: #2b5797; }
+  .diary-head h2 { font-size: 18px; }
+  body.readonly #btn-new-entry, body.readonly #sess-form-wrap, body.readonly .danger,
+  body.readonly [data-act="edit-session"] { display: none !important; }
+  body.readonly select, body.readonly textarea, body.readonly input[type=checkbox] { pointer-events: none; }
+  body:not(.readonly) #login-form, body.readonly #logout-area { display: none; }
+
+  /* Nhật ký buổi học */
+  .session { border: 1px solid #e0e4ea; border-left: 4px solid #2b5797; border-radius: 6px; padding: 10px 12px; margin-bottom: 10px; }
+  .session .s-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+  .session .s-line { margin: 4px 0; }
+  .session .lbl { color: #555; font-size: 12px; font-weight: bold; margin-right: 4px; }
+  .tag { display: inline-block; background: #e8edf5; padding: 2px 7px; border-radius: 4px; font-size: 12px; margin: 1px 4px 1px 0; }
+  .tag.survey { background: #ece3f7; color: #4b2a7a; }
+
+  /* Mức độ hiểu */
+  .chip { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; }
+  .s-none { background: #eee; color: #666; }
+  .s-hong { background: #f8d0cc; color: #8e1b10; font-weight: bold; }
+  .s-yeu { background: #fde0c2; color: #8a4300; font-weight: bold; }
+  .s-vuong { background: #fff3c4; color: #7a5d00; }
+  .s-kha { background: #e2f2d9; color: #2f6b1f; }
+  .s-tot { background: #c9ecd2; color: #145a2a; font-weight: bold; }
+  .stats { display: flex; flex-wrap: wrap; gap: 8px; }
+
+  /* Mục lục kiến thức */
+  .toc-chapter { margin-top: 18px; }
+  .toc-chapter:first-child { margin-top: 0; }
+  .toc-ch-head { display: flex; align-items: baseline; gap: 8px; border-bottom: 2px solid #2b5797; padding-bottom: 4px; margin-bottom: 4px; }
+  .toc-ch-head b { font-size: 15px; color: #2b5797; }
+  .toc-ch-head .muted { margin-left: auto; }
+  .toc-item { border-left: 4px solid #ddd; padding: 6px 0 6px 10px; border-bottom: 1px solid #f0f0f0; }
+  .toc-item.b-hong { border-left-color: #d9534f; }
+  .toc-item.b-yeu { border-left-color: #f0883e; }
+  .toc-item.b-vuong { border-left-color: #e6c229; }
+  .toc-item.b-kha { border-left-color: #8cc56a; }
+  .toc-item.b-tot { border-left-color: #2e9e4f; }
+  .toc-line { display: flex; align-items: center; gap: 8px; }
+  .toc-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .toc-leader { flex: 1; border-bottom: 1px dotted #aaa; min-width: 20px; transform: translateY(-4px); }
+  .toc-page { color: #666; font-size: 12px; white-space: nowrap; }
+  select.status-sel { min-width: 150px; }
+  .toc-sub { margin: 3px 0 0 0; font-size: 12px; color: #666; }
+  .toc-note { margin-top: 6px; }
+  ul { margin: 6px 0; padding-left: 20px; }
+  ul.hist { padding-left: 16px; font-size: 12px; color: #555; }
+  @media (max-width: 640px) {
+    .toc-line { flex-wrap: wrap; }
+    .toc-leader { display: none; }
+  }
+</style>
+</head>
+<body class="readonly">
+<header>Gia sư Toán lớp 6 – em Nhím</header>
+<nav>
+  <button data-tab="sessions" class="active">Nhật ký</button>
+  <button data-tab="student">Học sinh: Nhím</button>
+</nav>
+<main>
+
+<!-- ============ BUỔI HỌC (TRANG CHỦ) ============ -->
+<div id="tab-sessions">
+  <section class="card" id="login-box">
+    <form id="login-form" class="row">
+      <input name="email" type="email" placeholder="Email chủ nhật ký" required>
+      <input name="password" type="password" placeholder="Mật khẩu" required>
+      <button class="primary" type="submit">Đăng nhập để ghi</button>
+    </form>
+    <div id="logout-area" class="row">
+      <span class="muted">Bạn đang đăng nhập với quyền ghi.</span>
+      <button class="light" type="button" id="btn-logout">Đăng xuất</button>
+    </div>
+    <p class="muted" style="margin:6px 0 0">Ai có link đều xem được. Chỉ tài khoản chủ mới ghi được.</p>
+  </section>
+
+  <section class="card diary-head">
+    <div class="row" style="justify-content:space-between">
+      <h2 style="margin:0">Nhật ký buổi học của Nhím</h2>
+      <button class="primary" type="button" id="btn-new-entry">+ Viết nhật ký mới</button>
+    </div>
+  </section>
+
+  <section class="card hidden" id="sess-form-wrap">
+    <h2 id="sess-form-title">Viết nhật ký buổi học</h2>
+    <form id="f-session" class="grid">
+      <label>Buổi số<input name="no" type="number" min="1" required></label>
+      <label class="full">Nội dung<textarea name="content" rows="6" placeholder="VD: Làm đề khảo sát Chương I, II (40 phút mỗi đề). Dạy lại quy tắc bỏ ngoặc có dấu −, làm 6 bài luyện tập."></textarea></label>
+      <input type="hidden" name="date">
+      <input type="hidden" name="minutes">
+      <div class="row full">
+        <button class="primary" type="submit" id="sess-submit">Lưu buổi học</button>
+        <button class="light hidden" type="button" id="sess-cancel" data-act="cancel-edit">Hủy sửa</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Nhật ký các buổi học</h2>
+    <div id="sess-list"></div>
+  </section>
+</div>
+
+<!-- ============ HỌC SINH: MỤC LỤC KIẾN THỨC ============ -->
+<div id="tab-student" class="hidden">
+  <section class="card">
+    <h2>Tình hình kiến thức của Nhím</h2>
+    <div id="stu-summary"></div>
+  </section>
+  <section class="card">
+    <h2>Mục lục kiến thức – Toán 6 KNTT, tập 1</h2>
+    <p class="muted">Chọn mức độ hiểu cho từng bài. Bấm “Ghi chú” để ghi chỗ em vướng. Mỗi lần thay đổi được lưu vào lịch sử để theo dõi tiến bộ.</p>
+    <div id="toc"></div>
+  </section>
+</div>
+
+</main>
+
+<script>
+const KEY = "gia_su_toan6_v3";
+const SB_URL = "https://hchtwmwhumymvummkzvi.supabase.co";
+const SB_KEY = "sb_publishable_3-1t4we2VBlcWN7V6Z3nig_sO1fovMM";
+const ROW_ID = "gia-su-toan6";
+const OLD_KEY = "gia_su_toan6_v2";
+
+const CHAPTERS = [
+  { id: "I", name: "Tập hợp các số tự nhiên", bai: [1, 2, 3, 4, 5, 6, 7] },
+  { id: "II", name: "Tính chia hết trong tập hợp các số tự nhiên", bai: [8, 9, 10, 11, 12] },
+  { id: "III", name: "Số nguyên", bai: [13, 14, 15, 16, 17] },
+  { id: "IV", name: "Một số hình phẳng trong thực tiễn", bai: [18, 19, 20] },
+  { id: "V", name: "Tính đối xứng của hình phẳng trong tự nhiên", bai: [21] }
+];
+const BAI = {
+  1: "Tập hợp", 2: "Cách ghi số tự nhiên", 3: "Thứ tự trong tập hợp các số tự nhiên",
+  4: "Phép cộng và phép trừ số tự nhiên", 5: "Phép nhân và phép chia số tự nhiên",
+  6: "Lũy thừa với số mũ tự nhiên", 7: "Thứ tự thực hiện các phép tính",
+  8: "Quan hệ chia hết và tính chất", 9: "Dấu hiệu chia hết", 10: "Số nguyên tố",
+  11: "Ước chung. Ước chung lớn nhất", 12: "Bội chung. Bội chung nhỏ nhất",
+  13: "Tập hợp các số nguyên", 14: "Phép cộng và phép trừ số nguyên", 15: "Quy tắc dấu ngoặc",
+  16: "Phép nhân số nguyên", 17: "Phép chia hết. Ước và bội của một số nguyên",
+  18: "Hình tam giác đều. Hình vuông. Hình lục giác đều",
+  19: "Hình chữ nhật. Hình thoi. Hình bình hành. Hình thang cân",
+  20: "Chu vi và diện tích của một số tứ giác đã học", 21: "Hình có trục đối xứng"
+};
+const PAGES = {
+  1: "5–8", 2: "9–12", 3: "13–14", 4: "15–16", 5: "17–20", 6: "22–24", 7: "25–26",
+  8: "29–33", 9: "34–37", 10: "38–42", 11: "44–48", 12: "49–53",
+  13: "57–61", 14: "62–66", 15: "67–68", 16: "70–72", 17: "73–74",
+  18: "77–82", 19: "83–89", 20: "90–96", 21: "99–102"
+};
+const ALL_BAI = CHAPTERS.flatMap(c => c.bai);
+const STATUS = [
+  { v: "", label: "Chưa đánh giá", cls: "s-none" },
+  { v: "hong", label: "Hổng kiến thức", cls: "s-hong" },
+  { v: "yeu", label: "Yếu", cls: "s-yeu" },
+  { v: "vuong", label: "Còn vướng mắc", cls: "s-vuong" },
+  { v: "kha", label: "Khá", cls: "s-kha" },
+  { v: "tot", label: "Tốt, đã vững", cls: "s-tot" }
+];
+const WEEKDAYS = ["Chủ nhật", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"];
+
+// ---------- Tiện ích ----------
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function todayISO() {
+  const t = new Date();
+  return t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0");
+}
+function fmtDate(d) { if (!d) return ""; const [y, m, dd] = d.split("-"); return dd && m ? `${dd}/${m}/${y}` : d; }
+function weekday(d) { if (!d) return ""; const [y, m, dd] = d.split("-").map(Number); return WEEKDAYS[new Date(y, m - 1, dd).getDay()]; }
+function statusOf(v) { return STATUS.find(s => s.v === (v || "")) || STATUS[0]; }
+function chip(v) { const s = statusOf(v); return `<span class="chip ${s.cls}">${esc(s.label)}</span>`; }
+function baiLabel(n) { return `Bài ${n}. ${BAI[n] || ""}`; }
+function chapterLabel(id) { const c = CHAPTERS.find(x => x.id === id); return c ? `Chương ${c.id}. ${c.name}` : id; }
+function storeGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function storeSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { console.warn("Không lưu được vào trình duyệt:", e); } }
+
+// ---------- Dữ liệu (một học sinh: Nhím) ----------
+function emptyDb() { return { sessions: [], knowledge: {} }; }
+function normalize(d) {
+  return {
+    sessions: (d.sessions || []).map(s => ({ surveyChapters: [], lessons: [], hwDone: false, ...s })),
+    knowledge: d.knowledge || {}
+  };
+}
+function load() {
+  try { const d = JSON.parse(storeGet(KEY)); if (d && d.sessions) return normalize(d); } catch (e) {}
+  // Lấy lại dữ liệu từ bản trước (nhiều học sinh): dùng học sinh đầu tiên
+  try {
+    const o = JSON.parse(storeGet(OLD_KEY));
+    if (o && o.students && o.students.length) {
+      const first = o.students[0];
+      return normalize({
+        sessions: (o.sessions || []).filter(s => s.studentId === first.id),
+        knowledge: first.knowledge || {}
+      });
+    }
+  } catch (e) {}
+  return emptyDb();
+}
+function persist() { storeSet(KEY, JSON.stringify(db)); pushRemote(); }
+function save() { persist(); render(); }
+
+let db = load();
+const ui = { editingSession: null, openNotes: new Set(), isOwner: false };
+
+function nextNo() {
+  const nos = db.sessions.map(s => Number(s.no) || 0);
+  return (nos.length ? Math.max(...nos) : 0) + 1;
+}
+
+// ---------- Điều hướng ----------
+function showTab(tab) {
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+  ["sessions", "student"].forEach(t => document.getElementById("tab-" + t).classList.toggle("hidden", t !== tab));
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll("nav button").forEach(btn => btn.addEventListener("click", () => showTab(btn.dataset.tab)));
+
+// ---------- Ô chọn cố định trong form buổi học ----------
+
+// ---------- Buổi học ----------
+const fSession = document.getElementById("f-session");
+const field = n => fSession.elements.namedItem(n);
+
+function resetSessionForm() {
+  fSession.reset();
+  ui.editingSession = null;
+  field("date").value = todayISO();
+  field("minutes").value = 120;
+  field("no").value = nextNo();
+  document.getElementById("sess-form-title").textContent = "Ghi buổi học";
+  document.getElementById("sess-submit").textContent = "Lưu buổi học";
+  document.getElementById("sess-cancel").classList.add("hidden");
+}
+
+function openForm() { document.getElementById("sess-form-wrap").classList.remove("hidden"); }
+function closeForm() { document.getElementById("sess-form-wrap").classList.add("hidden"); }
+document.getElementById("btn-new-entry").addEventListener("click", () => {
+  resetSessionForm();
+  openForm();
+  document.getElementById("sess-form-wrap").scrollIntoView({ behavior: "smooth", block: "start" });
+});
+
+function editSession(id) {
+  const s = db.sessions.find(x => x.id === id);
+  if (!s) return;
+  resetSessionForm();
+  ui.editingSession = id;
+  field("no").value = s.no; field("date").value = s.date; field("minutes").value = s.minutes;
+  field("content").value = s.content || "";
+  document.getElementById("sess-form-title").textContent = `Sửa buổi ${s.no}`;
+  document.getElementById("sess-submit").textContent = "Cập nhật buổi học";
+  document.getElementById("sess-cancel").classList.remove("hidden");
+  openForm();
+  showTab("sessions");
+}
+
+fSession.addEventListener("submit", e => {
+  e.preventDefault();
+  const fd = new FormData(fSession);
+  const no = Number(fd.get("no")) || 1;
+  const content = (fd.get("content") || "").trim();
+  if (ui.editingSession) {
+    const s = db.sessions.find(x => x.id === ui.editingSession);
+    if (s) Object.assign(s, { no, content });
+  } else {
+    db.sessions.push({ id: uid(), no, date: todayISO(), minutes: 120, surveyChapters: [], lessons: [], content, note: "", homework: "", hwDone: false });
+  }
+  persist();
+  resetSessionForm();
+  closeForm();
+  render();
+});
+
+function renderSessions() {
+  const list = [...db.sessions].sort((a, b) => (Number(a.no) || 0) - (Number(b.no) || 0));
+  document.getElementById("sess-list").innerHTML = list.map(s => {
+    const chapters = (s.surveyChapters || []).map(c => `<span class="tag survey">${esc(chapterLabel(c))}</span>`).join("");
+    const lessons = (s.lessons || []).slice().sort((a, b) => a - b).map(n => `<span class="tag">${esc(baiLabel(n))}</span>`).join("");
+    return `<div class="session">
+      <div class="s-head">
+        <div><div class="diary-date">${weekday(s.date)}, ${fmtDate(s.date)}</div><div class="muted">Buổi ${esc(s.no)} · ${s.minutes} phút</div></div>
+        <div class="row">
+          <button class="light" data-act="edit-session" data-id="${s.id}">Sửa</button>
+          <button class="danger" data-act="del-session" data-id="${s.id}">Xóa</button>
+        </div>
+      </div>
+      ${chapters ? `<div class="s-line"><span class="lbl">Khảo sát:</span>${chapters}</div>` : ""}
+      ${lessons ? `<div class="s-line"><span class="lbl">Học bài:</span>${lessons}</div>` : ""}
+      ${s.content ? `<div class="s-line"><span class="lbl">Nội dung:</span><span class="pre">${esc(s.content)}</span></div>` : ""}
+      ${s.note ? `<div class="s-line"><span class="lbl">Nhận xét:</span><span class="pre">${esc(s.note)}</span></div>` : ""}
+      ${s.homework ? `<div class="s-line"><label class="inline"><input type="checkbox" data-act="hw-toggle" data-id="${s.id}" ${s.hwDone ? "checked" : ""}><span class="lbl">BTVN${s.hwDone ? " (đã làm)" : ""}:</span> ${esc(s.homework)}</label></div>` : ""}
+      ${(chapters || lessons) ? `<div class="s-line"><button class="link" data-act="goto-student">Cập nhật mức độ hiểu bài của Nhím →</button></div>` : ""}
+    </div>`;
+  }).join("") || `<p class="muted">Chưa có buổi học nào.</p>`;
+}
+
+// ---------- Mức độ hiểu từng bài ----------
+function setKnowledge(n, patch, rerender) {
+  if (!ui.isOwner) return;
+  const k = db.knowledge[n] || { status: "", note: "", updated: "", history: [] };
+  const next = { ...k, ...patch };
+  if ((next.status || "") === (k.status || "") && (next.note || "") === (k.note || "")) return;
+  next.updated = todayISO();
+  next.history = [...(k.history || []), { date: next.updated, status: next.status || "", note: next.note || "" }];
+  db.knowledge[n] = next;
+  if (rerender) { save(); return; }
+  // Chỉ cập nhật phần liên quan, để không làm mất thao tác đang dở ở bài khác
+  persist();
+  renderSummary();
+  const prev = document.getElementById("prev-" + n);
+  if (prev) prev.innerHTML = notePreview(n);
+  const hist = document.getElementById("hist-" + n);
+  if (hist) hist.innerHTML = historyHtml(n);
+}
+
+function taughtMap() {
+  const taught = {};
+  db.sessions.forEach(s => (s.lessons || []).forEach(n => (taught[n] = taught[n] || new Set()).add(Number(s.no))));
+  return taught;
+}
+
+function notePreview(n) {
+  const k = db.knowledge[n] || {};
+  const parts = [];
+  if (k.note) parts.push(`<span class="pre">${esc(k.note)}</span>`);
+  if (k.updated) parts.push(`<span class="muted">cập nhật ${fmtDate(k.updated)}</span>`);
+  return parts.join(" · ");
+}
+
+function historyHtml(n) {
+  const hist = ((db.knowledge[n] || {}).history || []).slice().reverse();
+  return hist.length
+    ? `<div class="muted" style="margin-top:6px">Lịch sử đánh giá:</div><ul class="hist">${hist.map(h =>
+        `<li>${fmtDate(h.date)}: ${chip(h.status)}${h.note ? " — " + esc(h.note) : ""}</li>`).join("")}</ul>`
+    : `<div class="muted" style="margin-top:6px">Chưa có lịch sử đánh giá.</div>`;
+}
+
+function renderSummary() {
+  const counts = {};
+  STATUS.forEach(s => counts[s.v] = 0);
+  ALL_BAI.forEach(n => counts[(db.knowledge[n] || {}).status || ""]++);
+  const sorted = [...db.sessions].sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+  const last = sorted[sorted.length - 1];
+  const pri = [];
+  ["hong", "yeu", "vuong"].forEach(v => ALL_BAI.forEach(n => {
+    const k = db.knowledge[n];
+    if (k && k.status === v) pri.push(`<li>${chip(v)} <b>${esc(baiLabel(n))}</b>${k.note ? ` — <span class="pre">${esc(k.note)}</span>` : ""}</li>`);
+  }));
+  document.getElementById("stu-summary").innerHTML = `
+    <p style="margin-top:0">Đã học <b>${db.sessions.length}</b> buổi${last ? ` · buổi gần nhất: ${weekday(last.date)}, ${fmtDate(last.date)}` : ""}</p>
+    <div class="stats">${STATUS.map(s => `<span class="chip ${s.cls}">${esc(s.label)}: ${counts[s.v]}</span>`).join("")}</div>
+    <h3>Cần ưu tiên dạy lại</h3>
+    ${pri.length ? `<ul>${pri.join("")}</ul>` : `<p class="muted">Chưa có bài nào được đánh giá là hổng, yếu hoặc còn vướng.</p>`}`;
+}
+
+function renderToc() {
+  const taught = taughtMap();
+  document.getElementById("toc").innerHTML = CHAPTERS.map(c => {
+    const good = c.bai.filter(n => ["tot", "kha"].includes((db.knowledge[n] || {}).status)).length;
+    const items = c.bai.map(n => {
+      const k = db.knowledge[n] || {};
+      const s = statusOf(k.status);
+      const open = ui.openNotes.has(String(n));
+      const taughtTxt = taught[n] ? `Đã dạy: buổi ${[...taught[n]].sort((a, b) => a - b).join(", ")}` : "";
+      return `<div class="toc-item b-${s.v || "none"}">
+        <div class="toc-line">
+          <span class="toc-title"><b>Bài ${n}.</b> ${esc(BAI[n])}</span>
+          <span class="toc-leader"></span>
+          <span class="toc-page">tr. ${PAGES[n]}</span>
+          <select class="status-sel ${s.cls}" data-act="k-status" data-bai="${n}">${STATUS.map(o =>
+            `<option value="${o.v}"${o.v === (k.status || "") ? " selected" : ""}>${esc(o.label)}</option>`).join("")}</select>
+          <button class="light" data-act="toggle-note" data-bai="${n}">Ghi chú</button>
+        </div>
+        <div class="toc-sub">${taughtTxt ? `<span class="muted">${taughtTxt}</span>${k.note || k.updated ? " · " : ""}` : ""}<span id="prev-${n}">${notePreview(n)}</span></div>
+        <div class="toc-note${open ? "" : " hidden"}" id="note-${n}">
+          <textarea rows="2" data-act="k-note" data-bai="${n}" placeholder="Chỗ em vướng, lỗi hay sai, đã tiến bộ gì...">${esc(k.note)}</textarea>
+          <div id="hist-${n}">${historyHtml(n)}</div>
+        </div>
+      </div>`;
+    }).join("");
+    return `<div class="toc-chapter">
+      <div class="toc-ch-head"><b>Chương ${c.id}. ${esc(c.name)}</b><span class="muted">${good}/${c.bai.length} bài khá/tốt</span></div>
+      ${items}
+    </div>`;
+  }).join("");
+}
+
+// ---------- Sự kiện ----------
+document.addEventListener("click", e => {
+  const el = e.target.closest("[data-act]");
+  if (!el) return;
+  const act = el.dataset.act, id = el.dataset.id;
+  if (act === "edit-session") editSession(id);
+  else if (act === "cancel-edit") { resetSessionForm(); closeForm(); }
+  else if (act === "del-session") {
+    if (!confirm("Xóa buổi học này?")) return;
+    db.sessions = db.sessions.filter(s => s.id !== id);
+    persist();
+    if (ui.editingSession === id || !ui.editingSession) resetSessionForm();
+    render();
+  }
+  else if (act === "goto-student") showTab("student");
+  else if (act === "toggle-note") {
+    const n = el.dataset.bai;
+    const box = document.getElementById("note-" + n);
+    const nowOpen = box.classList.toggle("hidden") === false;
+    if (nowOpen) { ui.openNotes.add(n); box.querySelector("textarea").focus(); }
+    else ui.openNotes.delete(n);
+  }
+});
+
+document.addEventListener("change", e => {
+  const el = e.target.closest("[data-act]");
+  if (!el) return;
+  const act = el.dataset.act;
+  if (!ui.isOwner) return;
+  if (act === "hw-toggle") {
+    const s = db.sessions.find(x => x.id === el.dataset.id);
+    if (s) { s.hwDone = el.checked; save(); }
+  } else if (act === "k-status") {
+    setKnowledge(el.dataset.bai, { status: el.value }, true);
+  } else if (act === "k-note") {
+    setKnowledge(el.dataset.bai, { note: el.value.trim() }, false);
+  }
+});
+
+// ---------- Vẽ lại ----------
+function render() {
+  renderSessions();
+  renderSummary();
+  renderToc();
+}
+
+// ---------- Đồng bộ Supabase: ai cũng xem được, chỉ chủ mới ghi ----------
+const sb = window.supabase.createClient(SB_URL, SB_KEY);
+let pushTimer = null;
+
+async function applyMode() {
+  const { data } = await sb.auth.getSession();
+  ui.isOwner = !!(data && data.session);
+  document.body.classList.toggle("readonly", !ui.isOwner);
+}
+async function pullRemote() {
+  try {
+    const { data, error } = await sb.from("nhat_ky").select("data").eq("id", ROW_ID).maybeSingle();
+    if (!error && data && data.data && data.data.sessions) {
+      db = normalize(data.data);
+      storeSet(KEY, JSON.stringify(db));
+      render();
+    }
+  } catch (e) { console.warn("Không tải được dữ liệu:", e); }
+}
+function pushRemote() {
+  if (!ui.isOwner) return;
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(async () => {
+    const { error } = await sb.from("nhat_ky").upsert({ id: ROW_ID, data: db, updated_at: new Date().toISOString() });
+    if (error) alert("Chưa lưu được lên máy chủ: " + error.message);
+  }, 400);
+}
+
+document.getElementById("login-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const { error } = await sb.auth.signInWithPassword({ email: fd.get("email"), password: fd.get("password") });
+  if (error) { alert("Đăng nhập thất bại: " + error.message); return; }
+  e.target.reset();
+  await applyMode();
+  await pullRemote();
+});
+document.getElementById("btn-logout").addEventListener("click", async () => {
+  await sb.auth.signOut();
+  await applyMode();
+});
+
+resetSessionForm();
+render();
+applyMode().then(pullRemote);
+</script>
+</body>
+</html>
