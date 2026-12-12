@@ -88,6 +88,20 @@
   .toc-note { margin-top: 6px; }
   ul { margin: 6px 0; padding-left: 20px; }
   ul.hist { padding-left: 16px; font-size: 12px; color: #555; }
+  .q-opts { display: grid; gap: 8px; margin: 10px 0; }
+  .q-opt { text-align: left; background: #fff; border: 1px solid #bbb; border-radius: 6px; padding: 10px 12px; font-size: 15px; cursor: pointer; font-family: inherit; }
+  .q-opt:hover:not(:disabled) { border-color: #2b5797; }
+  .q-opt.correct { background: #e2f2d9; border-color: #2e7d32; }
+  .q-opt.wrong { background: #f8d0cc; border-color: #c62828; }
+  .q-nav { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .q-num { width: 38px; height: 38px; border: 1px solid #bbb; border-radius: 6px; background: #fff; cursor: pointer; font-family: inherit; font-size: 14px; }
+  .q-num.cur { border: 2px solid #2b5797; font-weight: bold; }
+  .q-num.ok { background: #c9ecd2; }
+  .q-num.bad { background: #f8d0cc; }
+  .draw-bar { margin: 6px 0; }
+  .pen-color { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #888; cursor: pointer; padding: 0; }
+  .draw-wrap { border: 1px dashed #bbb; border-radius: 6px; background: #fffdf5; margin: 6px 0 10px; touch-action: none; overflow: hidden; }
+  .draw-wrap canvas { display: block; touch-action: none; }
   @media (max-width: 640px) {
     .toc-line { flex-wrap: wrap; }
     .toc-leader { display: none; }
@@ -99,6 +113,7 @@
 <nav>
   <button data-tab="sessions" class="active">Nhật ký</button>
   <button data-tab="student" id="tab-btn-student">Học sinh: Nhím</button>
+  <button data-tab="quiz">Bài tập</button>
 </nav>
 <main>
 
@@ -128,8 +143,8 @@
     <h2 id="sess-form-title">Viết nhật ký buổi học</h2>
     <form id="f-session" class="grid">
       <label>Buổi số<input name="no" type="number" min="1" required></label>
+      <label>Ngày học<input name="date" type="date" required></label>
       <label class="full">Nội dung<textarea name="content" rows="6" placeholder="VD: Làm đề khảo sát Chương I, II (40 phút mỗi đề). Dạy lại quy tắc bỏ ngoặc có dấu −, làm 6 bài luyện tập."></textarea></label>
-      <input type="hidden" name="date">
       <input type="hidden" name="minutes">
       <div class="row full">
         <button class="primary" type="submit" id="sess-submit">Lưu buổi học</button>
@@ -154,6 +169,14 @@
     <h2>Mục lục kiến thức – Toán 6 KNTT, tập 1</h2>
     <p class="muted">Chọn mức độ hiểu cho từng bài. Bấm “Ghi chú” để ghi chỗ em vướng. Mỗi lần thay đổi được lưu vào lịch sử để theo dõi tiến bộ.</p>
     <div id="toc"></div>
+  </section>
+</div>
+
+<!-- ============ BÀI TẬP ============ -->
+<div id="tab-quiz" class="hidden">
+  <section class="card">
+    <h2>Bài tập trắc nghiệm: Cộng trừ số nguyên</h2>
+    <div id="quiz-body"></div>
   </section>
 </div>
 
@@ -255,7 +278,7 @@ function nextNo() {
 // ---------- Điều hướng ----------
 function showTab(tab) {
   document.querySelectorAll("nav button").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
-  ["sessions", "student"].forEach(t => document.getElementById("tab-" + t).classList.toggle("hidden", t !== tab));
+  ["sessions", "student", "quiz"].forEach(t => document.getElementById("tab-" + t).classList.toggle("hidden", t !== tab));
   window.scrollTo(0, 0);
 }
 document.querySelectorAll("nav button").forEach(btn => btn.addEventListener("click", () => showTab(btn.dataset.tab)));
@@ -304,11 +327,12 @@ fSession.addEventListener("submit", e => {
   const fd = new FormData(fSession);
   const no = Number(fd.get("no")) || 1;
   const content = (fd.get("content") || "").trim();
+  const date = fd.get("date") || todayISO();
   if (ui.editingSession) {
     const s = db.sessions.find(x => x.id === ui.editingSession);
-    if (s) Object.assign(s, { no, content });
+    if (s) Object.assign(s, { no, date, content });
   } else {
-    db.sessions.push({ id: uid(), no, date: todayISO(), minutes: 120, surveyChapters: [], lessons: [], content, note: "", homework: "", hwDone: false });
+    db.sessions.push({ id: uid(), no, date, minutes: 120, surveyChapters: [], lessons: [], content, note: "", homework: "", hwDone: false });
   }
   persist();
   resetSessionForm();
@@ -469,6 +493,251 @@ document.addEventListener("change", e => {
   }
 });
 
+// ---------- Bài tập trắc nghiệm ----------
+const QUIZ = [
+  { p: "Nhận biết", q: "Số đối của số −3 là", o: ["3", "−3", "2", "4"], a: 0, hint: "Số đối của a là số có tổng với a bằng 0.", why: "3 + (−3) = 0, nên số đối của −3 là 3." },
+  { p: "Phần A", q: "(−18) + (−27) = ?", o: ["−45", "45", "−9", "9"], a: 0, hint: "Hai số cùng dấu âm: cộng phần số rồi giữ dấu âm.", why: "18 + 27 = 45, giữ dấu âm: −45." },
+  { p: "Phần A", q: "35 + (−50) = ?", o: ["15", "−15", "85", "−85"], a: 1, hint: "Hai số khác dấu: lấy hiệu phần số, dấu của số có phần số lớn hơn.", why: "50 − 35 = 15, số 50 lớn hơn nên dấu âm: −15." },
+  { p: "Phần A", q: "(−14) + 22 = ?", o: ["−8", "8", "36", "−36"], a: 1, hint: "Lấy 22 − 14, rồi xem dấu của số có phần số lớn hơn.", why: "22 − 14 = 8, số 22 lớn hơn nên dấu dương: 8." },
+  { p: "Phần A", q: "40 − 65 = ?", o: ["25", "−25", "105", "−105"], a: 1, hint: "Trừ là cộng với số đối: 40 + (−65).", why: "40 − 65 = 40 + (−65) = −25." },
+  { p: "Phần A", q: "(−9) − 16 = ?", o: ["−25", "25", "−7", "7"], a: 0, hint: "Trừ 16 là cộng (−16).", why: "(−9) + (−16) = −25." },
+  { p: "Phần A", q: "7 − (−13) = ?", o: ["−20", "20", "−6", "6"], a: 1, hint: "Hai dấu trừ liền nhau thì thành dấu cộng.", why: "7 − (−13) = 7 + 13 = 20." },
+  { p: "Phần A", q: "(−30) − (−12) = ?", o: ["18", "−42", "−18", "42"], a: 2, hint: "Đổi thành (−30) + 12.", why: "(−30) + 12 = −18." },
+  { p: "Phần A", q: "0 − (−25) = ?", o: ["−25", "25", "0", "50"], a: 1, hint: "Trừ số âm là cộng số đối.", why: "0 + 25 = 25." },
+  { p: "Phần B", q: "12 + (−5) + (−7) + 10 = ?", o: ["10", "2", "22", "−10"], a: 0, hint: "Gom số dương và số âm riêng.", why: "Dương 22, âm −12; 22 − 12 = 10." },
+  { p: "Phần B", q: "(−8) + 15 + (−4) + (−3) = ?", o: ["0", "4", "−4", "10"], a: 0, hint: "Gom số dương và số âm riêng.", why: "Dương 15, âm −15; tổng bằng 0." },
+  { p: "Phần B", q: "20 − 30 + 5 − 15 = ?", o: ["−20", "−10", "20", "−40"], a: 0, hint: "Gom các số dương: 20 + 5 = 25.", why: "Dương 25, âm −45; 25 − 45 = −20." },
+  { p: "Phần B", q: "−6 − (−9) + 4 − 10 = ?", o: ["3", "−3", "13", "−13"], a: 1, hint: "Đổi −(−9) thành +9.", why: "−6 + 9 + 4 − 10 = −3." },
+  { p: "Phần B", q: "25 + (−13) − (−7) − 20 = ?", o: ["1", "−1", "19", "−33"], a: 1, hint: "Đổi −(−7) thành +7, rồi gom.", why: "25 − 13 + 7 − 20 = −1." },
+  { p: "Phần B", q: "(−50) + 30 − (−15) + (−5) = ?", o: ["10", "−10", "−20", "−55"], a: 1, hint: "Đổi −(−15) thành +15, rồi gom.", why: "−50 + 30 + 15 − 5 = −10." },
+  { p: "Phần C", q: "15 + (20 − 35) = ?", o: ["0", "20", "−20", "30"], a: 0, hint: "Dấu + trước ngoặc: giữ nguyên các dấu bên trong.", why: "15 + 20 − 35 = 0." },
+  { p: "Phần C", q: "(−7) − (12 − 20) = ?", o: ["1", "−1", "−19", "19"], a: 0, hint: "Dấu − trước ngoặc: đổi dấu từng số bên trong.", why: "−7 − 12 + 20 = 1." },
+  { p: "Phần C", q: "30 − (25 + 9) = ?", o: ["16", "−4", "4", "−16"], a: 1, hint: "Dấu − trước ngoặc: đổi dấu 25 và 9.", why: "30 − 25 − 9 = −4." },
+  { p: "Phần C", q: "(−16) − (−4 + 10) = ?", o: ["22", "−22", "−10", "10"], a: 1, hint: "Bỏ ngoặc, đổi dấu cả hai số bên trong.", why: "−16 + 4 − 10 = −22." },
+  { p: "Phần D", q: "Tàu ngầm ở độ cao −120 m, lặn thêm 35 m rồi nổi lên 80 m. Tàu đang ở độ cao bao nhiêu?", o: ["−75 m", "−155 m", "−35 m", "75 m"], a: 0, hint: "Lặn xuống là trừ, nổi lên là cộng.", why: "−120 − 35 + 80 = −75." },
+  { p: "Phần D", q: "Nhiệt độ sáng −3 °C, trưa tăng 9 °C, chiều giảm 14 °C. Nhiệt độ buổi chiều là bao nhiêu?", o: ["−8 °C", "6 °C", "8 °C", "−2 °C"], a: 0, hint: "Tăng là cộng, giảm là trừ.", why: "−3 + 9 − 14 = −8." }
+];
+let quizIdx = 0;
+let quizAns = QUIZ.map(() => null);
+const quizDraw = {};
+let penOn = false;
+const quizHist = {};
+
+function quizScoreNow() {
+  return QUIZ.reduce((s, it, i) => s + (quizAns[i] === it.a ? 1 : 0), 0);
+}
+
+function renderQuiz() {
+  const root = document.getElementById("quiz-body");
+  const total = QUIZ.length;
+  const nav = `<div class="q-nav">${QUIZ.map((it, i) => {
+    const cls = ["q-num"];
+    if (i === quizIdx) cls.push("cur");
+    if (quizAns[i] !== null) cls.push(quizAns[i] === it.a ? "ok" : "bad");
+    return `<button type="button" class="${cls.join(" ")}" data-n="${i}">${i + 1}</button>`;
+  }).join("")}</div>`;
+
+  if (quizIdx >= total) {
+    root.innerHTML = nav + `<p><b>Hoàn thành!</b> Bạn làm đúng ${quizScoreNow()}/${total} câu.</p>
+      <button class="primary" type="button" id="quiz-restart">Làm lại</button>`;
+    document.getElementById("quiz-restart").onclick = () => {
+      quizIdx = 0; quizAns = QUIZ.map(() => null);
+      for (const k in quizDraw) delete quizDraw[k];
+      for (const k in quizHist) delete quizHist[k];
+      renderQuiz();
+    };
+    bindNav(root);
+    return;
+  }
+
+  const it = QUIZ[quizIdx];
+  const chosen = quizAns[quizIdx];
+  const answered = chosen !== null;
+  const isLast = quizIdx === total - 1;
+  root.innerHTML = nav + `
+    <div class="muted">Câu ${quizIdx + 1}/${total} · ${esc(it.p)} · Đúng: ${quizScoreNow()}/${total}</div>
+    <h3 id="q-text" draggable="true" title="Kéo đề này vào vùng vẽ" style="font-size:16px;cursor:grab">${esc(it.q)} <span class="muted" style="font-size:12px;font-weight:normal">(kéo đề vào vùng vẽ)</span></h3>
+    <div class="row draw-bar">
+      <button type="button" class="light" id="pen-toggle">${penOn ? "Bút vẽ: bật" : "Bút vẽ: tắt"}</button>
+      <span id="pen-tools" class="row ${penOn ? "" : "hidden"}">
+        <button type="button" class="pen-color" data-color="#1d4ed8" style="background:#1d4ed8"></button>
+        <button type="button" class="pen-color" data-color="#c62828" style="background:#c62828"></button>
+        <button type="button" class="pen-color" data-color="#2e7d32" style="background:#2e7d32"></button>
+        <button type="button" class="pen-color" data-color="#111111" style="background:#111111"></button>
+        <button type="button" class="light" id="pen-eraser">Tẩy</button>
+        <button type="button" class="light" id="pen-clear">Xóa nét</button>
+      </span>
+    </div>
+    <div class="draw-wrap"><canvas id="draw-cv"></canvas></div>
+    <div class="q-opts">${it.o.map((o, i) => {
+      let cls = "q-opt";
+      if (answered && i === it.a) cls += " correct";
+      else if (answered && i === chosen) cls += " wrong";
+      return `<button type="button" class="${cls}" data-i="${i}" ${answered ? "disabled" : ""}>${String.fromCharCode(65 + i)}. ${esc(o)}</button>`;
+    }).join("")}</div>
+    <div id="quiz-fb" style="min-height:22px">${answered
+      ? (chosen === it.a ? "<b style='color:#2e7d32'>Đúng rồi!</b> " : "<b style='color:#c62828'>Chưa đúng.</b> ") + esc(it.why)
+      : ""}</div>
+    <div class="row" style="margin-top:8px">
+      <button class="light" type="button" id="quiz-hint">Gợi ý</button>
+      <button class="primary" type="button" id="quiz-next">${isLast ? "Xem kết quả" : "Câu hỏi tiếp theo »"}</button>
+    </div>
+    <div id="quiz-hint-box" class="muted" style="margin-top:8px"></div>`;
+
+  root.querySelectorAll(".q-opt").forEach(b => b.addEventListener("click", () => {
+    if (quizAns[quizIdx] !== null) return;
+    quizAns[quizIdx] = Number(b.dataset.i);
+    renderQuiz();
+  }));
+  document.getElementById("quiz-hint").onclick = () => {
+    document.getElementById("quiz-hint-box").textContent = "Gợi ý: " + it.hint;
+  };
+  document.getElementById("quiz-next").onclick = () => { quizIdx++; renderQuiz(); };
+  document.getElementById("pen-toggle").onclick = () => { penOn = !penOn; renderQuiz(); };
+  bindNav(root);
+  setupCanvas();
+}
+
+// Ctrl+Z: quay lùi một bước vẽ (nét, đề đã kéo vào, hoặc lần xóa)
+function undoDraw() {
+  const cv = document.getElementById("draw-cv");
+  const list = quizHist[quizIdx];
+  if (!cv || !list || !list.length) return;
+  const prev = list.pop();
+  const ctx = cv.getContext("2d");
+  const img = new Image();
+  img.onload = () => {
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = "source-over";
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.drawImage(img, 0, 0);
+    ctx.restore();
+  };
+  img.src = prev;
+  quizDraw[quizIdx] = prev;
+}
+document.addEventListener("keydown", e => {
+  if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== "z") return;
+  if (document.getElementById("tab-quiz").classList.contains("hidden")) return;
+  if (!document.getElementById("draw-cv")) return;
+  e.preventDefault();
+  undoDraw();
+});
+
+function bindNav(root) {
+  root.querySelectorAll(".q-num").forEach(b => b.addEventListener("click", () => {
+    quizIdx = Number(b.dataset.n);
+    renderQuiz();
+  }));
+}
+
+function setupCanvas() {
+  const cv = document.getElementById("draw-cv");
+  if (!cv) return;
+  const w = cv.parentElement.clientWidth;
+  const h = 200;
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = w * dpr;
+  cv.height = h * dpr;
+  cv.style.width = w + "px";
+  cv.style.height = h + "px";
+  cv.style.pointerEvents = "auto";
+  const ctx = cv.getContext("2d");
+  ctx.scale(dpr, dpr);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#1d4ed8";
+  const idx = quizIdx;
+  if (quizDraw[idx]) {
+    const img = new Image();
+    img.onload = () => ctx.drawImage(img, 0, 0, w, h);
+    img.src = quizDraw[idx];
+  }
+  let drawing = false, last = null;
+  const pos = e => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  const save = () => { quizDraw[idx] = cv.toDataURL(); };
+  const pushHist = () => {
+    const list = quizHist[idx] || (quizHist[idx] = []);
+    list.push(cv.toDataURL());
+    if (list.length > 60) list.shift();
+  };
+
+  cv.addEventListener("pointerdown", e => {
+    if (!penOn) return;
+    pushHist();
+    drawing = true;
+    last = pos(e);
+    cv.setPointerCapture(e.pointerId);
+  });
+  cv.addEventListener("pointermove", e => {
+    if (!drawing) return;
+    const p = pos(e);
+    ctx.beginPath();
+    ctx.moveTo(last.x, last.y);
+    ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+    last = p;
+  });
+  const stop = () => { if (drawing) { drawing = false; save(); } };
+  cv.addEventListener("pointerup", stop);
+  cv.addEventListener("pointercancel", stop);
+
+  // Kéo đề từ tiêu đề câu hỏi vào vùng vẽ: đề được chép lên bảng vẽ để khoanh, gạch chân
+  const qText = document.getElementById("q-text");
+  if (qText) qText.addEventListener("dragstart", e => {
+    e.dataTransfer.setData("text/plain", QUIZ[idx].q);
+    e.dataTransfer.effectAllowed = "copy";
+  });
+  cv.addEventListener("dragover", e => { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; });
+  cv.addEventListener("drop", e => {
+    e.preventDefault();
+    pushHist();
+    const text = e.dataTransfer.getData("text/plain") || QUIZ[idx].q;
+    const p = pos(e);
+    ctx.save();
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = "#111111";
+    ctx.font = "16px Arial, sans-serif";
+    ctx.textBaseline = "top";
+    const maxW = w - p.x - 10;
+    const words = text.split(" ");
+    let line = "", y = p.y;
+    for (const word of words) {
+      const test = line ? line + " " + word : word;
+      if (ctx.measureText(test).width > maxW && line) {
+        ctx.fillText(line, p.x, y);
+        line = word;
+        y += 22;
+      } else {
+        line = test;
+      }
+    }
+    if (line) ctx.fillText(line, p.x, y);
+    ctx.restore();
+    save();
+  });
+
+  document.querySelectorAll(".pen-color").forEach(b => b.addEventListener("click", () => {
+    ctx.globalCompositeOperation = "source-over";
+    ctx.strokeStyle = b.dataset.color;
+    ctx.lineWidth = 3;
+  }));
+  document.getElementById("pen-eraser").onclick = () => {
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.lineWidth = 16;
+  };
+  document.getElementById("pen-clear").onclick = () => {
+    pushHist();
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.restore();
+    delete quizDraw[idx];
+  };
+}
+
 // ---------- Vẽ lại ----------
 function render() {
   renderSessions();
@@ -521,6 +790,7 @@ document.getElementById("btn-logout").addEventListener("click", async () => {
 
 resetSessionForm();
 render();
+renderQuiz();
 applyMode().then(pullRemote);
 </script>
 </body>
