@@ -101,6 +101,8 @@
   .q-opt:hover:not(:disabled) { border-color: #2b5797; }
   .q-opt.correct { background: #e2f2d9; border-color: #2e7d32; }
   .q-opt.wrong { background: #f8d0cc; border-color: #c62828; }
+  .hw-go { display: inline-block; background: #b45309; color: #fff; border-radius: 8px; padding: 9px 16px; font-size: 14px; font-weight: 600; text-decoration: none; margin: 4px 0 8px; }
+  .hw-go:hover { background: #92400e; }
   .q-nav { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
   .q-num { width: 38px; height: 38px; border: 1px solid #bbb; border-radius: 6px; background: #fff; cursor: pointer; font-family: inherit; font-size: 14px; }
   .q-num.cur { border: 2px solid #2b5797; font-weight: bold; }
@@ -480,7 +482,8 @@ function detailHtml(s, edit, list) {
     : `<div class="dy-head"><div class="no-badge"><span>Buổi</span><b>${esc(s.no)}</b></div>
         <div class="dy-meta"><div class="dy-date">${esc(weekday(s.date))}, ${esc(fmtDate(s.date))}</div><div class="dy-sub">${esc(s.minutes || 120)} phút</div></div>
         <div class="dy-act"><button class="light" data-act="edit-session" data-id="${esc(s.id)}">Sửa</button><button class="danger" data-act="del-session" data-id="${esc(s.id)}">Xóa</button></div></div>`;
-  const hwExtra = (!edit && hasText(s, "homework")) ? `<label class="inline" style="font-size:13.5px;margin-bottom:6px"><input type="checkbox" data-act="hw-toggle" data-id="${esc(s.id)}" ${s.hwDone ? "checked" : ""}> <span>Đã làm xong</span></label>` : "";
+  const hwGo = edit ? "" : `<a class="hw-go" href="bai_ve_nha.html" target="_blank" rel="noopener">Làm bài tập ngay ↗</a>`;
+  const hwExtra = hwGo + ((!edit && hasText(s, "homework")) ? `<label class="inline" style="font-size:13.5px;margin-bottom:6px"><input type="checkbox" data-act="hw-toggle" data-id="${esc(s.id)}" ${s.hwDone ? "checked" : ""}> <span>Đã làm xong</span></label>` : "");
   const chapters = (s.surveyChapters || []).map(c => `<span class="tag survey">${esc(chapterLabel(c))}</span>`).join("");
   const lessons = (s.lessons || []).slice().sort((a, b) => a - b).map(n => `<span class="tag">${esc(baiLabel(n))}</span>`).join("");
   const legacy = edit ? "" : `${(chapters || lessons) ? `<div class="sec t-tag"><div class="sec-t">Chương / bài đã học</div>${chapters ? `<div>${chapters}</div>` : ""}${lessons ? `<div>${lessons}</div>` : ""}<button class="link" data-act="goto-student">Cập nhật mức độ hiểu bài của Nhím →</button></div>` : ""}${s.note ? `<div class="sec t-tag"><div class="sec-t">Nhận xét</div><div class="rich">${esc(s.note)}</div></div>` : ""}`;
