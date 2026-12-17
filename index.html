@@ -103,6 +103,21 @@
   .q-opt.wrong { background: #f8d0cc; border-color: #c62828; }
   .hw-go { display: inline-block; background: #b45309; color: #fff; border-radius: 8px; padding: 9px 16px; font-size: 14px; font-weight: 600; text-decoration: none; margin: 4px 0 8px; }
   .hw-go:hover { background: #92400e; }
+  body.readonly .hw-owner { display: none !important; }
+  .hw-res-btn { background: #fff; border: 1px solid #b45309; color: #b45309; border-radius: 8px; padding: 7px 14px; font-size: 13.5px; font-weight: 600; cursor: pointer; font-family: inherit; margin: 0 0 8px 8px; }
+  .hw-res-btn:hover { background: #fff4e6; }
+  #hw-res .hw-att { border: 1px solid #e0d6c0; border-radius: 8px; background: #fff; margin: 6px 0; padding: 6px 10px; }
+  #hw-res summary { cursor: pointer; font-size: 14px; }
+  #hw-res table { width: 100%; border-collapse: collapse; margin: 8px 0 4px; font-size: 13.5px; }
+  #hw-res th, #hw-res td { border-bottom: 1px solid #eee; padding: 4px 6px; text-align: left; vertical-align: top; }
+  #hw-res tr.wr td { background: #fdecea; }
+  #hw-res .hw-err { color: #c62828; font-size: 13.5px; }
+  .q-sets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .q-set { border: 1px solid #bbb; border-radius: 999px; background: #fff; padding: 5px 13px; cursor: pointer; font-family: inherit; font-size: 13px; }
+  .q-set.cur { background: #2b5797; color: #fff; border-color: #2b5797; font-weight: bold; }
+  .steps { background: #fffdf6; border: 1px dashed #d9c58a; border-radius: 8px; padding: 10px 12px; margin-top: 8px; font-size: 16px; line-height: 1.7; }
+  .steps .st-0 { font-weight: 600; }
+  .steps .st-n { color: #6b7280; font-size: 12.5px; margin-left: 8px; }
   .q-nav { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
   .q-num { width: 38px; height: 38px; border: 1px solid #bbb; border-radius: 6px; background: #fff; cursor: pointer; font-family: inherit; font-size: 14px; }
   .q-num.cur { border: 2px solid #2b5797; font-weight: bold; }
@@ -270,7 +285,7 @@
 <!-- ============ BÀI TẬP ============ -->
 <div id="tab-quiz" class="hidden">
   <section class="card">
-    <h2>Bài tập trắc nghiệm: Cộng trừ số nguyên</h2>
+    <h2>Bài tập</h2>
     <div id="quiz-body"></div>
   </section>
 </div>
@@ -483,7 +498,8 @@ function detailHtml(s, edit, list) {
         <div class="dy-meta"><div class="dy-date">${esc(weekday(s.date))}, ${esc(fmtDate(s.date))}</div><div class="dy-sub">${esc(s.minutes || 120)} phút</div></div>
         <div class="dy-act"><button class="light" data-act="edit-session" data-id="${esc(s.id)}">Sửa</button><button class="danger" data-act="del-session" data-id="${esc(s.id)}">Xóa</button></div></div>`;
   const hwGo = edit ? "" : `<a class="hw-go" href="bai_ve_nha.html" target="_blank" rel="noopener">Làm bài tập ngay ↗</a>`;
-  const hwExtra = hwGo + ((!edit && hasText(s, "homework")) ? `<label class="inline" style="font-size:13.5px;margin-bottom:6px"><input type="checkbox" data-act="hw-toggle" data-id="${esc(s.id)}" ${s.hwDone ? "checked" : ""}> <span>Đã làm xong</span></label>` : "");
+  const hwOwner = edit ? "" : `<div class="hw-owner"><button type="button" class="hw-res-btn" data-act="hw-results">Xem kết quả bé làm</button><div id="hw-res"></div></div>`;
+  const hwExtra = hwGo + hwOwner + ((!edit && hasText(s, "homework")) ? `<label class="inline" style="font-size:13.5px;margin-bottom:6px"><input type="checkbox" data-act="hw-toggle" data-id="${esc(s.id)}" ${s.hwDone ? "checked" : ""}> <span>Đã làm xong</span></label>` : "");
   const chapters = (s.surveyChapters || []).map(c => `<span class="tag survey">${esc(chapterLabel(c))}</span>`).join("");
   const lessons = (s.lessons || []).slice().sort((a, b) => a - b).map(n => `<span class="tag">${esc(baiLabel(n))}</span>`).join("");
   const legacy = edit ? "" : `${(chapters || lessons) ? `<div class="sec t-tag"><div class="sec-t">Chương / bài đã học</div>${chapters ? `<div>${chapters}</div>` : ""}${lessons ? `<div>${lessons}</div>` : ""}<button class="link" data-act="goto-student">Cập nhật mức độ hiểu bài của Nhím →</button></div>` : ""}${s.note ? `<div class="sec t-tag"><div class="sec-t">Nhận xét</div><div class="rich">${esc(s.note)}</div></div>` : ""}`;
@@ -668,7 +684,8 @@ document.addEventListener("click", e => {
   const el = e.target.closest("[data-act]");
   if (!el || el.disabled) return;
   const act = el.dataset.act;
-  if (act === "dy-sel") selectSession(el.dataset.id);
+  if (act === "hw-results") loadHwResults();
+  else if (act === "dy-sel") selectSession(el.dataset.id);
   else if (act === "dy-filter") { bk.filter = el.dataset.id; renderBook(); }
   else if (act === "dy-sort") { bk.sort = bk.sort === "desc" ? "asc" : "desc"; storeSet("gia_su_sort", bk.sort); renderBook(); }
   else if (act === "tag-open") openTagPop(el);
@@ -687,6 +704,25 @@ document.addEventListener("keydown", e => {
   const t = list[i + (e.key === "ArrowLeft" ? -1 : 1)];
   if (t) selectSession(t.id);
 });
+
+// ---------- Kết quả bé làm bài về nhà (chỉ chủ xem) ----------
+function renderHwResults(data, error) {
+  const box = document.getElementById("hw-res"); if (!box) return;
+  if (error) { box.innerHTML = '<div class="hw-err">Chưa đọc được kết quả: ' + esc(error.message || String(error)) + '. Nếu chưa tạo bảng, chạy file supabase_bai_ve_nha.sql trong Supabase SQL Editor.</div>'; return; }
+  if (!data || !data.length) { box.innerHTML = '<div class="muted">Chưa có bài nộp nào.</div>'; return; }
+  const mn = v => String(v).replace("-", "−");
+  box.innerHTML = data.map(r => {
+    const det = r.chi_tiet || [];
+    const rows = det.map(x => '<tr class="' + (x.dung ? "" : "wr") + '"><td>' + x.n + '</td><td>' + esc(x.de) + '</td><td>' + esc(mn(x.tra_loi)) + '</td><td>' + esc(mn(x.dap_an)) + '</td><td>' + (x.dung ? "Đúng" : "Sai") + '</td><td>' + esc(x.ly_do || "") + '</td></tr>').join("");
+    return '<details class="hw-att"><summary><b>' + esc(new Date(r.created_at).toLocaleString("vi-VN")) + '</b> · đúng ' + r.diem + '/' + r.tong + ' · đã làm ' + det.length + ' câu</summary><table><tr><th>Câu</th><th>Đề</th><th>Bé trả lời</th><th>Đáp án</th><th></th><th>Lý do bé ghi</th></tr>' + rows + '</table></details>';
+  }).join("");
+}
+async function loadHwResults() {
+  const box = document.getElementById("hw-res"); if (!box || !ui.isOwner) return;
+  box.innerHTML = '<div class="muted">Đang tải...</div>';
+  const { data, error } = await sb.from("bai_ve_nha_lan_lam").select("*").order("created_at", { ascending: false }).limit(30);
+  renderHwResults(data, error);
+}
 
 // ---------- Mức độ hiểu từng bài ----------
 function setKnowledge(n, patch, rerender) {
@@ -818,7 +854,7 @@ document.addEventListener("change", e => {
 });
 
 // ---------- Bài tập trắc nghiệm ----------
-const QUIZ = [
+const QUIZ_A = [
   { p: "Nhận biết", q: "Số đối của số −3 là", o: ["3", "−3", "2", "4"], a: 0, hint: "Số đối của a là số có tổng với a bằng 0.", why: "3 + (−3) = 0, nên số đối của −3 là 3." },
   { p: "Phần A", q: "(−18) + (−27) = ?", o: ["−45", "45", "−9", "9"], a: 0, hint: "Hai số cùng dấu âm: cộng phần số rồi giữ dấu âm.", why: "18 + 27 = 45, giữ dấu âm: −45." },
   { p: "Phần A", q: "35 + (−50) = ?", o: ["15", "−15", "85", "−85"], a: 1, hint: "Hai số khác dấu: lấy hiệu phần số, dấu của số có phần số lớn hơn.", why: "50 − 35 = 15, số 50 lớn hơn nên dấu âm: −15." },
@@ -841,6 +877,53 @@ const QUIZ = [
   { p: "Phần D", q: "Tàu ngầm ở độ cao −120 m, lặn thêm 35 m rồi nổi lên 80 m. Tàu đang ở độ cao bao nhiêu?", o: ["−75 m", "−155 m", "−35 m", "75 m"], a: 0, hint: "Lặn xuống là trừ, nổi lên là cộng.", why: "−120 − 35 + 80 = −75." },
   { p: "Phần D", q: "Nhiệt độ sáng −3 °C, trưa tăng 9 °C, chiều giảm 14 °C. Nhiệt độ buổi chiều là bao nhiêu?", o: ["−8 °C", "6 °C", "8 °C", "−2 °C"], a: 0, hint: "Tăng là cộng, giảm là trừ.", why: "−3 + 9 − 14 = −8." }
 ];
+const QUIZ_SETS = [
+  { name: "Cộng trừ số nguyên", items: QUIZ_A },
+  { name: "Đề luyện: thứ tự phép tính và phá ngoặc", items: [
+    {"p":"Bài 1: Tìm lỗi sai","q":"Bạn Nam làm: 30 − 18 : 3 = 12 : 3 = 4. Nam sai ở đâu?","o":["Làm phép trừ trước phép chia","Tính sai 12 : 3","Quên đổi dấu","Bài làm đúng"],"a":0,"hint":"Nhân, chia phải làm trước cộng, trừ.","why":"Phải chia trước: 18 : 3 = 6, rồi 30 − 6 = 24."},
+    {"p":"Bài 1: Tìm lỗi sai","q":"Bạn Nam làm: 7 + 3 · 4 = 10 · 4 = 40. Nam sai ở đâu?","o":["Tính sai 10 · 4","Làm phép cộng trước phép nhân","Quên lũy thừa","Bài làm đúng"],"a":1,"hint":"Nhân, chia phải làm trước cộng, trừ.","why":"Phải nhân trước: 3 · 4 = 12, rồi 7 + 12 = 19."},
+    {"p":"Bài 1: Tìm lỗi sai","q":"Bạn Nam làm: 25 − (10 − 4 + 3) = 25 − 10 − 4 + 3 = 14. Nam sai ở đâu?","o":["Tính sai 25 − 10","Làm nhân chia trước","Không đổi dấu các số trong ngoặc","Bài làm đúng"],"a":2,"hint":"Dấu − đứng trước ngoặc thì đổi dấu tất cả các số trong ngoặc.","why":"Phải đổi dấu cả ba số: 25 − 10 + 4 − 3 = 16."},
+    {"t":"num","p":"Bài 2: Nhân chia trước","q":"Tính: 20 − 6 · 3","a":2,"hint":"Nhân, chia, lũy thừa làm trước; cộng, trừ làm sau.","why":"Đáp án đúng là 2.","s":[["20 − 18","Nhân, chia trước"],["2","Cộng, trừ từ trái sang phải"]]},
+    {"t":"num","p":"Bài 2: Nhân chia trước","q":"Tính: 45 − 36 : 4 + 2 · 5","a":46,"hint":"Nhân, chia, lũy thừa làm trước; cộng, trừ làm sau.","why":"Đáp án đúng là 46.","s":[["45 − 9 + 10","Nhân, chia trước"],["46","Cộng, trừ từ trái sang phải"]]},
+    {"t":"num","p":"Bài 2: Nhân chia trước","q":"Tính: 7 + 8 · 5 − 24 : 6","a":43,"hint":"Nhân, chia, lũy thừa làm trước; cộng, trừ làm sau.","why":"Đáp án đúng là 43.","s":[["7 + 40 − 4","Nhân, chia trước"],["43","Cộng, trừ từ trái sang phải"]]},
+    {"t":"num","p":"Bài 2: Nhân chia trước","q":"Tính: 100 − 5 · 2³ + 12","a":72,"hint":"Nhân, chia, lũy thừa làm trước; cộng, trừ làm sau.","why":"Đáp án đúng là 72.","s":[["100 − 5 · 8 + 12","Tính lũy thừa"],["100 − 40 + 12","Nhân, chia trước"],["72","Cộng, trừ từ trái sang phải"]]},
+    {"t":"num","p":"Bài 2: Nhân chia trước","q":"Tính: 2 · 3² − 40 : 5 + 1","a":11,"hint":"Nhân, chia, lũy thừa làm trước; cộng, trừ làm sau.","why":"Đáp án đúng là 11.","s":[["2 · 9 − 40 : 5 + 1","Tính lũy thừa"],["18 − 8 + 1","Nhân, chia trước"],["11","Cộng, trừ từ trái sang phải"]]},
+    {"t":"num","p":"Bài 3: Có ngoặc","q":"Tính: 50 − (12 + 3 · 4)","a":26,"hint":"Tính trong ngoặc cho ra một số trước, rồi mới trừ.","why":"Đáp án đúng là 26.","s":[["50 − (12 + 12)","Tính trong ngoặc: nhân, chia trước"],["50 − 24","Tính trong ngoặc: cộng, trừ từ trái sang phải"],["26","Cộng, trừ từ trái sang phải"]]},
+    {"t":"num","p":"Bài 3: Có ngoặc","q":"Tính: 38 − (45 − 6 · 5)","a":23,"hint":"Tính trong ngoặc cho ra một số trước, rồi mới trừ.","why":"Đáp án đúng là 23.","s":[["38 − (45 − 30)","Tính trong ngoặc: nhân, chia trước"],["38 − 15","Tính trong ngoặc: cộng, trừ từ trái sang phải"],["23","Cộng, trừ từ trái sang phải"]]},
+    {"t":"num","p":"Bài 3: Có ngoặc","q":"Tính: 90 − 2 · (15 − 9)","a":78,"hint":"Tính trong ngoặc cho ra một số trước, rồi mới trừ.","why":"Đáp án đúng là 78.","s":[["90 − 2 · 6","Tính trong ngoặc: cộng, trừ từ trái sang phải"],["90 − 12","Nhân, chia trước"],["78","Cộng, trừ từ trái sang phải"]]},
+    {"t":"num","p":"Bài 3: Có ngoặc","q":"Tính: 64 − (−8 + 36 : 4)","a":63,"hint":"Tính trong ngoặc cho ra một số trước, rồi mới trừ.","why":"Đáp án đúng là 63.","s":[["64 − (−8 + 9)","Tính trong ngoặc: nhân, chia trước"],["64 − 1","Tính trong ngoặc: cộng, trừ từ trái sang phải"],["63","Cộng, trừ từ trái sang phải"]]},
+    {"t":"num","p":"Bài 3: Có ngoặc","q":"Tính: 100 − [40 − (7 · 4 − 18)]","a":70,"hint":"Tính trong ngoặc cho ra một số trước, rồi mới trừ.","why":"Đáp án đúng là 70.","s":[["100 − [40 − (28 − 18)]","Tính trong ngoặc: nhân, chia trước"],["100 − [40 − 10]","Tính trong ngoặc: cộng, trừ từ trái sang phải"],["100 − 30","Tính trong ngoặc: cộng, trừ từ trái sang phải"],["70","Cộng, trừ từ trái sang phải"]]},
+    {"t":"num","p":"Bài 3: Có ngoặc","q":"Tính: (−12) + 5 · (6 − 9)","a":-27,"hint":"Tính trong ngoặc cho ra một số trước, rồi mới trừ.","why":"Đáp án đúng là −27.","s":[["−12 + 5 · (−3)","Tính trong ngoặc: cộng, trừ từ trái sang phải"],["−12 + (−15)","Nhân, chia trước"],["−12 − 15","Bỏ ngoặc quanh số âm: cộng số âm thành trừ, trừ số âm thành cộng"],["−27","Cộng, trừ từ trái sang phải"]]},
+    {"t":"num","p":"Bài 4: Kiểu đề thi","q":"Tính: 500 − [(23 + 3³) : 5²]","a":498,"hint":"Ngoặc trước (từ trong ra ngoài), rồi lũy thừa, nhân chia, cuối cùng cộng trừ.","why":"Đáp án đúng là 498.","s":[["500 − [(23 + 27) : 5²]","Tính trong ngoặc: tính lũy thừa"],["500 − [50 : 5²]","Tính trong ngoặc: cộng, trừ từ trái sang phải"],["500 − [50 : 25]","Tính trong ngoặc: tính lũy thừa"],["500 − 2","Tính trong ngoặc: nhân, chia trước"],["498","Cộng, trừ từ trái sang phải"]]},
+    {"t":"num","p":"Bài 4: Kiểu đề thi","q":"Tính: (−240) : [4 · (9 − 3 · 2²)] − 2026⁰","a":19,"hint":"Ngoặc trước (từ trong ra ngoài), rồi lũy thừa, nhân chia, cuối cùng cộng trừ.","why":"Đáp án đúng là 19.","s":[["(−240) : [4 · (9 − 3 · 4)] − 2026⁰","Tính trong ngoặc: tính lũy thừa"],["(−240) : [4 · (9 − 12)] − 2026⁰","Tính trong ngoặc: nhân, chia trước"],["(−240) : [4 · (−3)] − 2026⁰","Tính trong ngoặc: cộng, trừ từ trái sang phải"],["(−240) : (−12) − 2026⁰","Tính trong ngoặc: nhân, chia trước"],["(−240) : (−12) − 1","Tính lũy thừa"],["20 − 1","Nhân, chia trước"],["19","Cộng, trừ từ trái sang phải"]]},
+    {"t":"num","p":"Bài 4: Kiểu đề thi","q":"Tính: 85 − (75 − 15) : 4 + 3²","a":79,"hint":"Ngoặc trước (từ trong ra ngoài), rồi lũy thừa, nhân chia, cuối cùng cộng trừ.","why":"Đáp án đúng là 79.","s":[["85 − 60 : 4 + 3²","Tính trong ngoặc: cộng, trừ từ trái sang phải"],["85 − 60 : 4 + 9","Tính lũy thừa"],["85 − 15 + 9","Nhân, chia trước"],["79","Cộng, trừ từ trái sang phải"]]},
+    {"t":"num","p":"Bài 4: Kiểu đề thi","q":"Tính: 2 · [(5² − 7) : 6 + 4] − 3 · (−2)²","a":2,"hint":"Ngoặc trước (từ trong ra ngoài), rồi lũy thừa, nhân chia, cuối cùng cộng trừ.","why":"Đáp án đúng là 2.","s":[["2 · [(25 − 7) : 6 + 4] − 3 · (−2)²","Tính trong ngoặc: tính lũy thừa"],["2 · [18 : 6 + 4] − 3 · (−2)²","Tính trong ngoặc: cộng, trừ từ trái sang phải"],["2 · [3 + 4] − 3 · (−2)²","Tính trong ngoặc: nhân, chia trước"],["2 · 7 − 3 · (−2)²","Tính trong ngoặc: cộng, trừ từ trái sang phải"],["2 · 7 − 3 · 4","Tính lũy thừa"],["14 − 12","Nhân, chia trước"],["2","Cộng, trừ từ trái sang phải"]]},
+    {"t":"num","p":"Bài 4: Kiểu đề thi","q":"Tính: 120 : [36 − 2 · (4² − 1)]","a":20,"hint":"Ngoặc trước (từ trong ra ngoài), rồi lũy thừa, nhân chia, cuối cùng cộng trừ.","why":"Đáp án đúng là 20.","s":[["120 : [36 − 2 · (16 − 1)]","Tính trong ngoặc: tính lũy thừa"],["120 : [36 − 2 · 15]","Tính trong ngoặc: cộng, trừ từ trái sang phải"],["120 : [36 − 30]","Tính trong ngoặc: nhân, chia trước"],["120 : 6","Tính trong ngoặc: cộng, trừ từ trái sang phải"],["20","Nhân, chia trước"]]},
+    {"t":"num","p":"Bài 4: Kiểu đề thi","q":"Tính: 700 − [(56 + 4³) : 2³]","a":685,"hint":"Ngoặc trước (từ trong ra ngoài), rồi lũy thừa, nhân chia, cuối cùng cộng trừ.","why":"Đáp án đúng là 685.","s":[["700 − [(56 + 64) : 2³]","Tính trong ngoặc: tính lũy thừa"],["700 − [120 : 2³]","Tính trong ngoặc: cộng, trừ từ trái sang phải"],["700 − [120 : 8]","Tính trong ngoặc: tính lũy thừa"],["700 − 15","Tính trong ngoặc: nhân, chia trước"],["685","Cộng, trừ từ trái sang phải"]]},
+    {"t":"num","p":"Bài 4: Kiểu đề thi","q":"Tính: (−480) : [6 · (10 − 2 · 3²)] − 1²⁰²⁵","a":9,"hint":"Ngoặc trước (từ trong ra ngoài), rồi lũy thừa, nhân chia, cuối cùng cộng trừ.","why":"Đáp án đúng là 9.","s":[["(−480) : [6 · (10 − 2 · 9)] − 1²⁰²⁵","Tính trong ngoặc: tính lũy thừa"],["(−480) : [6 · (10 − 18)] − 1²⁰²⁵","Tính trong ngoặc: nhân, chia trước"],["(−480) : [6 · (−8)] − 1²⁰²⁵","Tính trong ngoặc: cộng, trừ từ trái sang phải"],["(−480) : (−48) − 1²⁰²⁵","Tính trong ngoặc: nhân, chia trước"],["(−480) : (−48) − 1","Tính lũy thừa"],["10 − 1","Nhân, chia trước"],["9","Cộng, trừ từ trái sang phải"]]},
+    {"t":"num","p":"Bài 4: Kiểu đề thi","q":"Tính: 95 − (64 − 14) : 5 + 2³","a":93,"hint":"Ngoặc trước (từ trong ra ngoài), rồi lũy thừa, nhân chia, cuối cùng cộng trừ.","why":"Đáp án đúng là 93.","s":[["95 − 50 : 5 + 2³","Tính trong ngoặc: cộng, trừ từ trái sang phải"],["95 − 50 : 5 + 8","Tính lũy thừa"],["95 − 10 + 8","Nhân, chia trước"],["93","Cộng, trừ từ trái sang phải"]]},
+    {"t":"num","p":"Bài 4: Kiểu đề thi","q":"Tính: 3 · [(6² − 11) : 5 + 2] − 4 · (−3)²","a":-15,"hint":"Ngoặc trước (từ trong ra ngoài), rồi lũy thừa, nhân chia, cuối cùng cộng trừ.","why":"Đáp án đúng là −15.","s":[["3 · [(36 − 11) : 5 + 2] − 4 · (−3)²","Tính trong ngoặc: tính lũy thừa"],["3 · [25 : 5 + 2] − 4 · (−3)²","Tính trong ngoặc: cộng, trừ từ trái sang phải"],["3 · [5 + 2] − 4 · (−3)²","Tính trong ngoặc: nhân, chia trước"],["3 · 7 − 4 · (−3)²","Tính trong ngoặc: cộng, trừ từ trái sang phải"],["3 · 7 − 4 · 9","Tính lũy thừa"],["21 − 36","Nhân, chia trước"],["−15","Cộng, trừ từ trái sang phải"]]},
+    {"t":"num","p":"Bài 4: Kiểu đề thi","q":"Tính: 144 : [45 − 3 · (2³ + 1)]","a":8,"hint":"Ngoặc trước (từ trong ra ngoài), rồi lũy thừa, nhân chia, cuối cùng cộng trừ.","why":"Đáp án đúng là 8.","s":[["144 : [45 − 3 · (8 + 1)]","Tính trong ngoặc: tính lũy thừa"],["144 : [45 − 3 · 9]","Tính trong ngoặc: cộng, trừ từ trái sang phải"],["144 : [45 − 27]","Tính trong ngoặc: nhân, chia trước"],["144 : 18","Tính trong ngoặc: cộng, trừ từ trái sang phải"],["8","Nhân, chia trước"]]},
+    {"t":"num","p":"Bài 4: Kiểu đề thi","q":"Tính: 2⁵ − 3 · [(18 − 6) : 4 + 2²]","a":11,"hint":"Ngoặc trước (từ trong ra ngoài), rồi lũy thừa, nhân chia, cuối cùng cộng trừ.","why":"Đáp án đúng là 11.","s":[["2⁵ − 3 · [12 : 4 + 2²]","Tính trong ngoặc: cộng, trừ từ trái sang phải"],["2⁵ − 3 · [12 : 4 + 4]","Tính trong ngoặc: tính lũy thừa"],["2⁵ − 3 · [3 + 4]","Tính trong ngoặc: nhân, chia trước"],["2⁵ − 3 · 7","Tính trong ngoặc: cộng, trừ từ trái sang phải"],["32 − 3 · 7","Tính lũy thừa"],["32 − 21","Nhân, chia trước"],["11","Cộng, trừ từ trái sang phải"]]},
+    {"t":"num","p":"Bài 4: Kiểu đề thi","q":"Tính: (−7)² − 5 · [12 − (9 − 2 · 3)]","a":4,"hint":"Ngoặc trước (từ trong ra ngoài), rồi lũy thừa, nhân chia, cuối cùng cộng trừ.","why":"Đáp án đúng là 4.","s":[["(−7)² − 5 · [12 − (9 − 6)]","Tính trong ngoặc: nhân, chia trước"],["(−7)² − 5 · [12 − 3]","Tính trong ngoặc: cộng, trừ từ trái sang phải"],["(−7)² − 5 · 9","Tính trong ngoặc: cộng, trừ từ trái sang phải"],["49 − 5 · 9","Tính lũy thừa"],["49 − 45","Nhân, chia trước"],["4","Cộng, trừ từ trái sang phải"]]},
+    {"t":"num","p":"Bài 4: Kiểu đề thi","q":"Tính: 250 − 4 · [(5³ − 25) : 10 + 3²]","a":174,"hint":"Ngoặc trước (từ trong ra ngoài), rồi lũy thừa, nhân chia, cuối cùng cộng trừ.","why":"Đáp án đúng là 174.","s":[["250 − 4 · [(125 − 25) : 10 + 3²]","Tính trong ngoặc: tính lũy thừa"],["250 − 4 · [100 : 10 + 3²]","Tính trong ngoặc: cộng, trừ từ trái sang phải"],["250 − 4 · [100 : 10 + 9]","Tính trong ngoặc: tính lũy thừa"],["250 − 4 · [10 + 9]","Tính trong ngoặc: nhân, chia trước"],["250 − 4 · 19","Tính trong ngoặc: cộng, trừ từ trái sang phải"],["250 − 76","Nhân, chia trước"],["174","Cộng, trừ từ trái sang phải"]]},
+    {"t":"num","p":"Bài 4: Kiểu đề thi","q":"Tính: (−360) : [3 · (7 − 2 · 5)] + 2024⁰","a":41,"hint":"Ngoặc trước (từ trong ra ngoài), rồi lũy thừa, nhân chia, cuối cùng cộng trừ.","why":"Đáp án đúng là 41.","s":[["(−360) : [3 · (7 − 10)] + 2024⁰","Tính trong ngoặc: nhân, chia trước"],["(−360) : [3 · (−3)] + 2024⁰","Tính trong ngoặc: cộng, trừ từ trái sang phải"],["(−360) : (−9) + 2024⁰","Tính trong ngoặc: nhân, chia trước"],["(−360) : (−9) + 1","Tính lũy thừa"],["40 + 1","Nhân, chia trước"],["41","Cộng, trừ từ trái sang phải"]]},
+    {"t":"num","p":"Bài 4: Kiểu đề thi","q":"Tính: 100 − [3² · (7 − 4) − (2⁴ − 18)]","a":71,"hint":"Ngoặc trước (từ trong ra ngoài), rồi lũy thừa, nhân chia, cuối cùng cộng trừ.","why":"Đáp án đúng là 71.","s":[["100 − [3² · 3 − (2⁴ − 18)]","Tính trong ngoặc: cộng, trừ từ trái sang phải"],["100 − [3² · 3 − (16 − 18)]","Tính trong ngoặc: tính lũy thừa"],["100 − [3² · 3 − (−2)]","Tính trong ngoặc: cộng, trừ từ trái sang phải"],["100 − [9 · 3 − (−2)]","Tính trong ngoặc: tính lũy thừa"],["100 − [27 − (−2)]","Tính trong ngoặc: nhân, chia trước"],["100 − [27 + 2]","Trong ngoặc: bỏ ngoặc quanh số âm: cộng số âm thành trừ, trừ số âm thành cộng"],["100 − 29","Tính trong ngoặc: cộng, trừ từ trái sang phải"],["71","Cộng, trừ từ trái sang phải"]]}
+  ] }
+];
+let quizSet = 0;
+let QUIZ = QUIZ_SETS[0].items;
+function gotoQuizSet(n) {
+  quizSet = n; QUIZ = QUIZ_SETS[n].items;
+  quizIdx = 0; quizAns = QUIZ.map(() => null);
+  for (const kk in quizDraw) delete quizDraw[kk];
+  for (const kk in quizHist) delete quizHist[kk];
+  renderQuiz();
+}
+function stepsBox(it) {
+  if (!it.s) return "";
+  return '<div class="steps"><div class="st-0">' + esc(it.q.replace(/^Tính: /, "")) + '</div>' + it.s.map(x => '<div>= ' + esc(x[0]) + '<span class="st-n">' + esc(x[1]) + '</span></div>').join("") + '</div>';
+}
 let quizIdx = 0;
 let quizAns = QUIZ.map(() => null);
 const quizDraw = {};
@@ -854,7 +937,8 @@ function quizScoreNow() {
 function renderQuiz() {
   const root = document.getElementById("quiz-body");
   const total = QUIZ.length;
-  const nav = `<div class="q-nav">${QUIZ.map((it, i) => {
+  const setsBar = `<div class="q-sets">${QUIZ_SETS.map((s, i) => `<button type="button" class="q-set${i === quizSet ? " cur" : ""}" data-set="${i}">${esc(s.name)}</button>`).join("")}</div>`;
+  const nav = setsBar + `<div class="q-nav">${QUIZ.map((it, i) => {
     const cls = ["q-num"];
     if (i === quizIdx) cls.push("cur");
     if (quizAns[i] !== null) cls.push(quizAns[i] === it.a ? "ok" : "bad");
@@ -893,14 +977,14 @@ function renderQuiz() {
       </span>
     </div>
     <div class="draw-wrap"><canvas id="draw-cv"></canvas></div>
-    <div class="q-opts">${it.o.map((o, i) => {
+    ${it.t === "num" ? `<div class="row" style="margin:10px 0"><input id="q-num" type="text" inputmode="text" autocomplete="off" placeholder="Nhập kết quả (số âm gõ dấu -)" value="${answered ? esc(String(chosen).replace("-", "−")) : ""}" ${answered ? "disabled" : ""} style="width:260px;padding:9px 12px;font-size:16px"><button type="button" class="primary" id="q-num-ok" ${answered ? "disabled" : ""}>Kiểm tra</button></div>` : `<div class="q-opts">${it.o.map((o, i) => {
       let cls = "q-opt";
       if (answered && i === it.a) cls += " correct";
       else if (answered && i === chosen) cls += " wrong";
       return `<button type="button" class="${cls}" data-i="${i}" ${answered ? "disabled" : ""}>${String.fromCharCode(65 + i)}. ${esc(o)}</button>`;
-    }).join("")}</div>
+    }).join("")}</div>`}
     <div id="quiz-fb" style="min-height:22px">${answered
-      ? (chosen === it.a ? "<b style='color:#2e7d32'>Đúng rồi!</b> " : "<b style='color:#c62828'>Chưa đúng.</b> ") + esc(it.why)
+      ? (chosen === it.a ? "<b style='color:#2e7d32'>Đúng rồi!</b> " : "<b style='color:#c62828'>Chưa đúng.</b> ") + esc(it.why) + stepsBox(it)
       : ""}</div>
     <div class="row" style="margin-top:8px">
       <button class="light" type="button" id="quiz-hint">Gợi ý</button>
@@ -908,6 +992,19 @@ function renderQuiz() {
     </div>
     <div id="quiz-hint-box" class="muted" style="margin-top:8px"></div>`;
 
+  const numOk = document.getElementById("q-num-ok");
+  if (numOk) {
+    const inp = document.getElementById("q-num");
+    const submit = () => {
+      const t = inp.value.replace(/[−–—]/g, "-").replace(/\s/g, "");
+      if (!/^-?\d+$/.test(t)) { document.getElementById("quiz-fb").innerHTML = "<span style='color:#c62828'>Hãy nhập một số nguyên, ví dụ 12 hoặc -5.</span>"; return; }
+      quizAns[quizIdx] = Number(t);
+      renderQuiz();
+    };
+    numOk.onclick = submit;
+    inp.addEventListener("keydown", e => { if (e.key === "Enter") submit(); });
+    if (!answered) inp.focus({ preventScroll: true });
+  }
   root.querySelectorAll(".q-opt").forEach(b => b.addEventListener("click", () => {
     if (quizAns[quizIdx] !== null) return;
     quizAns[quizIdx] = Number(b.dataset.i);
@@ -950,6 +1047,10 @@ document.addEventListener("keydown", e => {
 });
 
 function bindNav(root) {
+  root.querySelectorAll(".q-set").forEach(b => b.addEventListener("click", () => {
+    const n = Number(b.dataset.set);
+    if (n !== quizSet) gotoQuizSet(n);
+  }));
   root.querySelectorAll(".q-num").forEach(b => b.addEventListener("click", () => {
     quizIdx = Number(b.dataset.n);
     renderQuiz();
